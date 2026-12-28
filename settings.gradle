@@ -1,5 +1,9 @@
 pluginManagement {
     repositories {
+        // 国内镜像优先，海外/CI 环境自动回落到官方源
+        maven { url 'https://maven.aliyun.com/repository/gradle-plugin' }
+        maven { url 'https://maven.aliyun.com/repository/google' }
+        maven { url 'https://maven.aliyun.com/repository/central' }
         google()
         mavenCentral()
         gradlePluginPortal()
@@ -8,8 +12,11 @@ pluginManagement {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
+        maven { url 'https://maven.aliyun.com/repository/google' }
+        maven { url 'https://maven.aliyun.com/repository/central' }
         google()
         mavenCentral()
+        // Xposed API 82（compileOnly，运行期由 LSPosed 提供）
         maven { url 'https://api.xposed.info/' }
     }
 }
