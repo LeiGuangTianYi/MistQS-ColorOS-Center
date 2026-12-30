@@ -11,6 +11,7 @@ local.properties
 
 # 编译产物
 *.apk
+!outputs/*.apk
 *.aab
 *.ap_
 *.dex
