@@ -107,7 +107,7 @@ final class Details {
   int max,step;float value;
   Meter(int id,String s){super(c);stream=id;name=s;setContentDescription(s);read();}
   void read(){
-   if(stream<0)value=b.clamp((float)Math.sqrt((float)callMethod(b.display,"getBrightness",0)));
+   if(stream<0)value=b.readLight();
    else{max=Math.max(1,b.audio.getStreamMaxVolume(stream));step=b.audio.getStreamVolume(stream);value=(float)step/max;}
   }
   protected void onDraw(Canvas canvas){

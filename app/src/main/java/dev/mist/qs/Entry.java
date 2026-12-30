@@ -12,6 +12,7 @@ public class Entry implements IXposedHookLoadPackage {
   Class<?> c=findClassIfExists("com.android.systemui.qs.MiuiQSContainer",l.classLoader);
   if(c==null)return;
   Log.i("MistQS","loaded");
+  ChatDismiss.install(l.classLoader);
   Class<?> mirror=findClassIfExists("com.android.systemui.qs.brightness.MiuiBrightnessMirrorController",l.classLoader);
   if(mirror!=null)XposedBridge.hookAllConstructors(mirror,new XC_MethodHook(){
    protected void afterHookedMethod(MethodHookParam p){

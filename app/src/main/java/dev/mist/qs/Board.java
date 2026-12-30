@@ -28,6 +28,18 @@ class Board extends View {
   if(night)return card||!on?DARK_TILE:0xff257bff;
   return on?(card?0xffeeeeef:0xff407af9):0xdde4edfa;
  }
+ final UsageStrip usage;
+ final LightRange range=new LightRange();
+ void updateRange(){
+  try{
+   Object info=callMethod(getDisplay(),"getBrightnessInfo");
+   if(info!=null)range.configure(getFloatField(info,"brightnessMinimum"),getFloatField(info,"brightnessMaximum"));
+  }catch(Throwable ignored){}
+ }
+ float readLight(){
+  updateRange();
+  return range.decode((float)callMethod(display,"getBrightness",0));
+ }
  final LightPreview preview=new LightPreview(this);
  protected void onConfigurationChanged(android.content.res.Configuration cfg){
   super.onConfigurationChanged(cfg);icons.clear();sources.clear();invalidate();
@@ -48,7 +60,7 @@ class Board extends View {
  final Runnable refreshIdle=this::invalidate;
  final Runnable writeFrame=()->{
   writeQueued=false;
-  try{callMethod(displayService(),"setBrightness",0,Math.max(.001f,light*light));}
+  try{callMethod(displayService(),"setBrightness",0,range.encode(light));}
   catch(Throwable t){Log.w("MistQS","brightness",t);}
  };
  Object displayService(){return display;}
@@ -82,7 +94,7 @@ class Board extends View {
   return true;
  };
  Board(FrameLayout h,ViewGroup r){
-  super(h.getContext());host=h;root=r;density=getResources().getDisplayMetrics().density;
+  super(h.getContext());host=h;root=r;usage=new UsageStrip(this);density=getResources().getDisplayMetrics().density;
   audio=getContext().getSystemService(AudioManager.class);display=getContext().getSystemService("display");
   for(int i=0;i<16;i++)boxes[i]=new RectF();
   setVisibility(GONE);setClickable(true);setContentDescription("雾屿控制中心");
@@ -107,7 +119,11 @@ class Board extends View {
   },"MistPrefs").start();
  }
  int dp(float n){return Math.round(density*n);}
- int height(boolean big){return dp(52+rows[0]+rows[1]+(big?rows[3]+rows[4]+rows[5]:rows[2]));}
+ int height(boolean big){
+  // Match the header inset, gap between cards and grid inset used by onDraw.
+  return dp(6)+dp(14)+dp(7)+dp(rows[0]+rows[1])
+    +dp(big?rows[3]+rows[4]+rows[5]:rows[2])+dp(StripLayout.height(rows,big));
+ }
  List<?> records(){return (List<?>)getObjectField(getObjectField(root,"qsPanel"),"mRecords");}
  boolean ready(){return !failed&&getObjectField(root,"qsPanel")!=null&&records().size()>=2;}
  void activate(boolean on){
@@ -200,14 +216,20 @@ class Board extends View {
    y-=dp(rows[3])+dp(rows[4])+dp(rows[5]);
   }
   draw.restoreToCount(saved);
+  usage.draw(draw,w,bottom,night);
+  float center=bottom+dp(StripLayout.center(rows));
   float dot=smooth((p-.45f)/.48f);
-  paint.setColor(0x88ffffff);paint.setAlpha((int)((night?58:136)*(1-dot)));
-  float half=dp(26)*(1-dot);
-  draw.drawRoundRect(w/2-half,bottom+dp(8),w/2+half,bottom+dp(12),dp(2),dp(2),paint);
+  if(rows[StripLayout.WIDTH]>0&&dot<1){
+   float half=dp(rows[StripLayout.WIDTH])*.5f*(1-dot);
+   float top=center+dp(StripLayout.HALF_TEXT+4),thickness=dp(rows[StripLayout.THICKNESS]);
+   paint.setStyle(Paint.Style.FILL);paint.setColor(Color.WHITE);
+   paint.setAlpha((int)((night?58:136)*(1-dot)));
+   draw.drawRoundRect(w/2-half,top,w/2+half,top+thickness,thickness/2,thickness/2,paint);
+  }
   for(int j=0;j<pages;j++){
    float focus=clamp(1-Math.abs(position-j));
    paint.setColor(-1);paint.setAlpha((int)((85+170*focus)*dot));
-   draw.drawCircle(w/2+(j-(pages-1)*.5f)*dp(14),bottom+dp(10),dp(2.6f)+focus*density*.7f,paint);
+   draw.drawCircle(w/2+(j-(pages-1)*.5f)*dp(14),center+dp(StripLayout.DOT_Y),dp(2.6f)+focus*density*.7f,paint);
   }
  }
  void pill(RectF r,float round,int color){
@@ -308,7 +330,7 @@ class Board extends View {
    if(slider<0&&!detailMoving&&!writeQueued&&SystemClock.uptimeMillis()-last>250){
     last=SystemClock.uptimeMillis();
     volume=audio.getStreamVolume(3)/(float)Math.max(1,audio.getStreamMaxVolume(3));
-    light=(float)Math.sqrt((float)callMethod(display,"getBrightness",0));
+    light=readLight();
    }
    bar(14,light);bar(15,volume);
    Arrays.fill(targets,null);rest.clear();
@@ -353,7 +375,7 @@ class Board extends View {
    if(a==0){
     preview.close();downX=x;downY=y;slider=-1;pressed=null;
     for(int j=0;j<14;j++)if(targets[j]!=null&&boxes[j].contains(x,y))pressed=specs[j];
-    if(y<boxes[0].top||y>boxes[0].top+height(full))return false;
+    if(y<boxes[0].top||y>boxes[0].top-dp(6)+height(full))return false;
     for(int i=14;i<16;i++)if(boxes[i].contains(x,y)){slider=i;getParent().requestDisallowInterceptTouchEvent(true);}
    }
    if(a==0){
@@ -374,7 +396,7 @@ class Board extends View {
      if(slider==14){
       float current=(float)callMethod(display,"getBrightness",0);
       if(!Float.isFinite(current)||current<0){releaseSlider();blocked=true;return true;}
-      light=clamp((float)Math.sqrt(current));
+      updateRange();light=range.decode(current);
      }else{
       musicMax=Math.max(1,audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
       musicStep=audio.getStreamVolume(AudioManager.STREAM_MUSIC);

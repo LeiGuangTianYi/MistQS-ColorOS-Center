@@ -4,7 +4,10 @@ import android.database.*;
 import android.net.Uri;
 public class Prefs extends ContentProvider {
  static final Uri URI=Uri.parse("content://dev.mist.qs.config/rows");
- static final int[] DEF={70,70,74,88,88,88,24,24,24}, MIN={52,52,56,74,74,74,16,16,16}, MAX={112,112,112,112,112,112,36,36,36};
+ // Keep the original r0..r8 keys stable across upgrades.
+ static final int[] DEF={70,70,74,88,88,88,24,24,24, 6,5,0,0,4};
+ static final int[] MIN={52,52,56,74,74,74,16,16,16, 0,0,0,0,1};
+ static final int[] MAX={112,112,112,112,112,112,36,36,36, 24,40,4,100,8};
  public boolean onCreate(){return true;}
  public Cursor query(Uri u,String[] a,String b,String[] c,String d){
   MatrixCursor m=new MatrixCursor(new String[]{"height"});
